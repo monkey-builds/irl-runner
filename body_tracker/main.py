@@ -1,0 +1,162 @@
+"""
+Body tracker for the irl-runner.
+
+Reads the webcam and then finds your body with MediaPipe, then translates it into the game input:
+  lane  - 0 (left), 1 (middle), 2 (right), based on where your hips are (HIPS DONT LIE BAAABYYYY)
+  jump  - True while your hips are above your standing height
+  duck  - True while your shoulders are below your standing height
+
+Sends that to the game around 30 times a second as JSON over UDP (localhost:4242).
+
+Run:    python tracker.py            (optional: python tracker.py 1  to use camera 1)
+Self-check: python tracker.py --test
+Keys in the window:  C = recalibrate,  Q = quit
+"""
+import json
+import socket
+import sys
+import time
+import urllib.request
+from pathlib import Path
+from statistics import median
+
+# tuning variables (tweak these depending on size of your room and how far away your camera is)
+JUMP_THRESHOLD = 0.25      # hips must rise this many "torso lengths" to count as a jump
+DUCK_THRESHOLD = 0.35      # shoulders must drop this many torso lengths to count as a duck
+LANE_MARGIN = 0.04         # how far past a lane line you must move before switching (stops flicker)
+SMOOTHING = 0.5            # 0 = frozen, 1 = raw/jittery
+CALIBRATION_FRAMES = 60    # ~2 seconds of standing still
+CAMERA_UPSIDE_DOWN = True  # i had a stupid broken camera so i had to use this
+GAME_ADDRESS = ("127.0.0.1", 4242)
+
+MODEL_PATH = Path(__file__).with_name("pose_landmarker_lite.task")
+MODEL_URL = ("https://storage.googleapis.com/mediapipe-models/pose_landmarker/"
+             "pose_landmarker_lite/float16/latest/pose_landmarker_lite.task")
+
+# MediaPipe landmark numbers
+L_SHOULDER, R_SHOULDER, L_HIP, R_HIP = 11, 12, 23, 24
+LANE_LINES = (1 / 3, 2 / 3)
+
+
+class Controls:
+    """Turns body positions (0..1 screen coordinates, y pointing down) into lane/jump/duck."""
+
+    def __init__(self):
+        self.lane = 1
+        self.smooth = None          # smoothed (hip_x, hip_y, shoulder_y)
+        self.samples = []           # calibration samples
+        self.base_hip_y = None
+        self.base_shoulder_y = None
+        self.torso = None
+
+    def recalibrate(self):
+        self.samples = []
+        self.base_hip_y = None
+
+    def calibrated(self):
+        return self.base_hip_y is not None
+
+    def update(self, hip_x, hip_y, shoulder_y):
+        # Smooth out jitter
+        if self.smooth is None:
+            self.smooth = (hip_x, hip_y, shoulder_y)
+        a = SMOOTHING
+        self.smooth = tuple(a * new + (1 - a) * old
+                            for new, old in zip((hip_x, hip_y, shoulder_y), self.smooth))
+        hip_x, hip_y, shoulder_y = self.smooth
+
+        # Calibration: learn your standing height and torso size
+        if not self.calibrated():
+            self.samples.append((hip_y, shoulder_y))
+            if len(self.samples) >= CALIBRATION_FRAMES:
+                self.base_hip_y = median(s[0] for s in self.samples)
+                self.base_shoulder_y = median(s[1] for s in self.samples)
+                self.torso = self.base_hip_y - self.base_shoulder_y
+
+        self.lane = self._pick_lane(hip_x)
+
+        jump = duck = False
+        if self.calibrated():
+            jump = (self.base_hip_y - hip_y) / self.torso > JUMP_THRESHOLD
+            duck = (shoulder_y - self.base_shoulder_y) / self.torso > DUCK_THRESHOLD
+        return {"tracked": True, "lane": self.lane, "jump": jump, "duck": duck}
+
+    def _pick_lane(self, x):
+        target = sum(x > line for line in LANE_LINES)   # 0, 1 or 2
+        if target > self.lane and x > LANE_LINES[target - 1] + LANE_MARGIN:
+            return target
+        if target < self.lane and x < LANE_LINES[target] - LANE_MARGIN:
+            return target
+        return self.lane
+
+
+def run(camera_index=0):
+    import cv2
+    import mediapipe as mp
+    from mediapipe.tasks.python import BaseOptions, vision
+
+    if not MODEL_PATH.exists():
+        print("Downloading pose model...")
+        urllib.request.urlretrieve(MODEL_URL, MODEL_PATH)
+
+    landmarker = vision.PoseLandmarker.create_from_options(vision.PoseLandmarkerOptions(
+        base_options=BaseOptions(model_asset_path=str(MODEL_PATH)),
+        running_mode=vision.RunningMode.VIDEO))
+    cam = cv2.VideoCapture(camera_index)
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    controls = Controls()
+    start = time.monotonic()
+
+    while True:
+        ok, frame = cam.read()
+        if not ok:
+            print("Can't read the webcam. Try another camera index: python tracker.py 1")
+            break
+        if CAMERA_UPSIDE_DOWN:
+            frame = cv2.rotate(frame, cv2.ROTATE_180)
+        frame = cv2.flip(frame, 1)   # mirror, so moving left moves you left on screen
+        h, w = frame.shape[:2]
+
+        image = mp.Image(image_format=mp.ImageFormat.SRGB,
+                         data=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+        result = landmarker.detect_for_video(image, int((time.monotonic() - start) * 1000))
+
+        if result.pose_landmarks:
+            p = result.pose_landmarks[0]
+            hip_x = (p[L_HIP].x + p[R_HIP].x) / 2
+            hip_y = (p[L_HIP].y + p[R_HIP].y) / 2
+            shoulder_y = (p[L_SHOULDER].y + p[R_SHOULDER].y) / 2
+            state = controls.update(hip_x, hip_y, shoulder_y)
+            for lm in p:
+                cv2.circle(frame, (int(lm.x * w), int(lm.y * h)), 4, (0, 255, 255), -1)
+        else:
+            state = {"tracked": False, "lane": controls.lane, "jump": False, "duck": False}
+
+        sock.sendto(json.dumps(state).encode(), GAME_ADDRESS)
+
+        # Debug overlay
+        for line in LANE_LINES:
+            cv2.line(frame, (int(line * w), 0), (int(line * w), h), (255, 255, 255), 2)
+        if not state["tracked"]:
+            status = "NO PERSON IN FRAME"
+        elif not controls.calibrated():
+            status = f"STAND STILL - calibrating {len(controls.samples)}/{CALIBRATION_FRAMES}"
+        else:
+            status = (f"LANE {state['lane']}"
+                      + ("  JUMP" if state["jump"] else "")
+                      + ("  DUCK" if state["duck"] else ""))
+        cv2.putText(frame, status, (20, 50), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (0, 255, 0), 3)
+        cv2.imshow("Tracker  (C = recalibrate, Q = quit)", frame)
+
+        key = cv2.waitKey(1) & 0xFF
+        if key == ord("q"):
+            break
+        if key == ord("c"):
+            controls.recalibrate()
+
+    cam.release()
+    cv2.destroyAllWindows()
+
+
+if __name__ == "__main__":
+    run(int(sys.argv[1]) if len(sys.argv) > 1 else 0)
