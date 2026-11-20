@@ -26,12 +26,14 @@ DUCK_THRESHOLD = 0.35      # shoulders must drop this many torso lengths to coun
 LANE_MARGIN = 0.04         # how far past a lane line you must move before switching (stops flicker)
 SMOOTHING = 0.5            # 0 = frozen, 1 = raw/jittery
 CALIBRATION_FRAMES = 60    # ~2 seconds of standing still
+STILL_TOLERANCE = 0.1      # while calibrating, moving more than this many torso lengths restarts the count
 CAMERA_UPSIDE_DOWN = True  # i had a stupid broken camera so i had to use this
 GAME_ADDRESS = ("127.0.0.1", 4242)
 
-MODEL_PATH = Path(__file__).with_name("pose_landmarker_lite.task")
+MODEL = "full"             # "lite" = fastest/jittery, "full" = balanced, "heavy" = steadiest/slowest
+MODEL_PATH = Path(__file__).with_name(f"pose_landmarker_{MODEL}.task")
 MODEL_URL = ("https://storage.googleapis.com/mediapipe-models/pose_landmarker/"
-             "pose_landmarker_lite/float16/latest/pose_landmarker_lite.task")
+             f"pose_landmarker_{MODEL}/float16/latest/pose_landmarker_{MODEL}.task")
 
 # MediaPipe landmark numbers
 L_SHOULDER, R_SHOULDER, L_HIP, R_HIP = 11, 12, 23, 24
@@ -65,8 +67,12 @@ class Controls:
                             for new, old in zip((hip_x, hip_y, shoulder_y), self.smooth))
         hip_x, hip_y, shoulder_y = self.smooth
 
-        # Calibration: learn your standing height and torso size
+        # Calibration: learns your standing height and torso size
         if not self.calibrated():
+            # Only count frames where you're standing still, otherwise walking back from the keyboard gets recorded as your standing height
+            torso_now = hip_y - shoulder_y
+            if self.samples and abs(hip_y - self.samples[0][0]) > STILL_TOLERANCE * torso_now:
+                self.samples = []
             self.samples.append((hip_y, shoulder_y))
             if len(self.samples) >= CALIBRATION_FRAMES:
                 self.base_hip_y = median(s[0] for s in self.samples)
@@ -127,8 +133,11 @@ def run(camera_index=0):
             hip_y = (p[L_HIP].y + p[R_HIP].y) / 2
             shoulder_y = (p[L_SHOULDER].y + p[R_SHOULDER].y) / 2
             state = controls.update(hip_x, hip_y, shoulder_y)
-            for lm in p:
-                cv2.circle(frame, (int(lm.x * w), int(lm.y * h)), 4, (0, 255, 255), -1)
+            # Only draw the points the game actually uses
+            for i in (L_SHOULDER, R_SHOULDER, L_HIP, R_HIP):
+                cv2.circle(frame, (int(p[i].x * w), int(p[i].y * h)), 6, (0, 255, 255), -1)
+            cx, cy, _ = controls.smooth   # smoothed hip center = what picks your lane
+            cv2.circle(frame, (int(cx * w), int(cy * h)), 12, (0, 0, 255), -1)
         else:
             state = {"tracked": False, "lane": controls.lane, "jump": False, "duck": False}
 
@@ -156,7 +165,6 @@ def run(camera_index=0):
 
     cam.release()
     cv2.destroyAllWindows()
-
 
 if __name__ == "__main__":
     run(int(sys.argv[1]) if len(sys.argv) > 1 else 0)
