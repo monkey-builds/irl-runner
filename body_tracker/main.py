@@ -166,5 +166,42 @@ def run(camera_index=0):
     cam.release()
     cv2.destroyAllWindows()
 
+# just an easy way of testing calibration
+def self_test():
+    c = Controls()
+    for _ in range(30):                              # walking back from the keyboard
+        out = c.update(0.5, 0.8, 0.4)
+    assert not c.calibrated()
+    for _ in range(CALIBRATION_FRAMES + 10):         # then stand still in the middle
+        out = c.update(0.5, 0.6, 0.3)
+    assert c.calibrated() and out == {"tracked": True, "lane": 1, "jump": False, "duck": False}
+
+    for _ in range(10):                              # jump: hips rise
+        out = c.update(0.5, 0.45, 0.15)
+    assert out["jump"] and not out["duck"]
+
+    for _ in range(10):                              # duck: shoulders drop
+        out = c.update(0.5, 0.65, 0.45)
+    assert out["duck"] and not out["jump"]
+
+    for _ in range(10):                              # back to standing
+        out = c.update(0.5, 0.6, 0.3)
+    assert not out["jump"] and not out["duck"]
+
+    for _ in range(10):                              # just past the line: no flicker
+        out = c.update(0.35, 0.6, 0.3)
+    assert out["lane"] == 1
+    for _ in range(10):                              # clearly left
+        out = c.update(0.2, 0.6, 0.3)
+    assert out["lane"] == 0
+    for _ in range(10):                              # straight to the right
+        out = c.update(0.85, 0.6, 0.3)
+    assert out["lane"] == 2
+    print("self-test passed")
+
+
 if __name__ == "__main__":
-    run(int(sys.argv[1]) if len(sys.argv) > 1 else 0)
+    if "--test" in sys.argv:
+        self_test()
+    else:
+        run(int(sys.argv[1]) if len(sys.argv) > 1 else 0)
