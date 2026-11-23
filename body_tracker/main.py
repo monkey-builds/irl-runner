@@ -27,7 +27,10 @@ LANE_MARGIN = 0.04         # how far past a lane line you must move before switc
 SMOOTHING = 0.5            # 0 = frozen, 1 = raw/jittery
 CALIBRATION_FRAMES = 60    # ~2 seconds of standing still
 STILL_TOLERANCE = 0.1      # while calibrating, moving more than this many torso lengths restarts the count
-CAMERA_UPSIDE_DOWN = True  # i had a stupid broken camera so i had to use this
+CAMERA_UPSIDE_DOWN = False  # i had a stupid broken camera so i had to use this
+CAMERA_SIZE = (1920, 1080) # resolution to ask the webcam for (1440p was too slow, the window still fills a 1440p screen)
+START_FULLSCREEN = True    # open straight into fullscreen for recording (F toggles it)
+DETECT_WIDTH = 960         # MediaPipe gets a shrunk copy this wide: same accuracy, much less lag
 GAME_ADDRESS = ("127.0.0.1", 4242)
 
 MODEL = "full"             # "lite" = fastest/jittery, "full" = balanced, "heavy" = steadiest/slowest
@@ -108,7 +111,18 @@ def run(camera_index=0):
     landmarker = vision.PoseLandmarker.create_from_options(vision.PoseLandmarkerOptions(
         base_options=BaseOptions(model_asset_path=str(MODEL_PATH)),
         running_mode=vision.RunningMode.VIDEO))
-    cam = cv2.VideoCapture(camera_index)
+    cam = cv2.VideoCapture(camera_index)   # default backend: DirectShow (CAP_DSHOW) capped this webcam at 5fps
+    cam.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))   # needed for high res at full fps
+    cam.set(cv2.CAP_PROP_FRAME_WIDTH, CAMERA_SIZE[0])
+    cam.set(cv2.CAP_PROP_FRAME_HEIGHT, CAMERA_SIZE[1])
+    print(f"Camera running at {int(cam.get(cv2.CAP_PROP_FRAME_WIDTH))}x"
+          f"{int(cam.get(cv2.CAP_PROP_FRAME_HEIGHT))} @ {cam.get(cv2.CAP_PROP_FPS):.0f}fps")
+
+    window = "Tracker  (C = recalibrate, F = fullscreen, Q = quit)"
+    cv2.namedWindow(window, cv2.WINDOW_NORMAL)   # resizable instead of fixed tiny size
+    cv2.resizeWindow(window, 1280, 720)
+    if START_FULLSCREEN:   # stretches the 1080p picture to fill your whole screen
+        cv2.setWindowProperty(window, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN)
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     controls = Controls()
     start = time.monotonic()
@@ -122,9 +136,11 @@ def run(camera_index=0):
             frame = cv2.rotate(frame, cv2.ROTATE_180)
         frame = cv2.flip(frame, 1)   # mirror, so moving left moves you left on screen
         h, w = frame.shape[:2]
+        s = h / 720   # scale for the overlay so dots and text look the same at any resolution
 
+        small = cv2.resize(frame, (DETECT_WIDTH, int(DETECT_WIDTH * h / w)))
         image = mp.Image(image_format=mp.ImageFormat.SRGB,
-                         data=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+                         data=cv2.cvtColor(small, cv2.COLOR_BGR2RGB))
         result = landmarker.detect_for_video(image, int((time.monotonic() - start) * 1000))
 
         if result.pose_landmarks:
@@ -135,9 +151,9 @@ def run(camera_index=0):
             state = controls.update(hip_x, hip_y, shoulder_y)
             # Only draw the points the game actually uses
             for i in (L_SHOULDER, R_SHOULDER, L_HIP, R_HIP):
-                cv2.circle(frame, (int(p[i].x * w), int(p[i].y * h)), 6, (0, 255, 255), -1)
+                cv2.circle(frame, (int(p[i].x * w), int(p[i].y * h)), int(6 * s), (0, 255, 255), -1)
             cx, cy, _ = controls.smooth   # smoothed hip center = what picks your lane
-            cv2.circle(frame, (int(cx * w), int(cy * h)), 12, (0, 0, 255), -1)
+            cv2.circle(frame, (int(cx * w), int(cy * h)), int(12 * s), (0, 0, 255), -1)
         else:
             state = {"tracked": False, "lane": controls.lane, "jump": False, "duck": False}
 
@@ -145,7 +161,7 @@ def run(camera_index=0):
 
         # Debug overlay
         for line in LANE_LINES:
-            cv2.line(frame, (int(line * w), 0), (int(line * w), h), (255, 255, 255), 2)
+            cv2.line(frame, (int(line * w), 0), (int(line * w), h), (255, 255, 255), int(2 * s))
         if not state["tracked"]:
             status = "NO PERSON IN FRAME"
         elif not controls.calibrated():
@@ -154,12 +170,17 @@ def run(camera_index=0):
             status = (f"LANE {state['lane']}"
                       + ("  JUMP" if state["jump"] else "")
                       + ("  DUCK" if state["duck"] else ""))
-        cv2.putText(frame, status, (20, 50), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (0, 255, 0), 3)
-        cv2.imshow("Tracker  (C = recalibrate, Q = quit)", frame)
+        cv2.putText(frame, status, (int(20 * s), int(50 * s)), cv2.FONT_HERSHEY_SIMPLEX,
+                    1.2 * s, (0, 255, 0), int(3 * s))
+        cv2.imshow(window, frame)
 
         key = cv2.waitKey(1) & 0xFF
         if key == ord("q"):
             break
+        if key == ord("f"):
+            fullscreen = cv2.getWindowProperty(window, cv2.WND_PROP_FULLSCREEN) == cv2.WINDOW_FULLSCREEN
+            cv2.setWindowProperty(window, cv2.WND_PROP_FULLSCREEN,
+                                  cv2.WINDOW_NORMAL if fullscreen else cv2.WINDOW_FULLSCREEN)
         if key == ord("c"):
             controls.recalibrate()
 
