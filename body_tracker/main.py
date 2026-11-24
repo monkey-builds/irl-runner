@@ -27,8 +27,13 @@ LANE_MARGIN = 0.04         # how far past a lane line you must move before switc
 SMOOTHING = 0.5            # 0 = frozen, 1 = raw/jittery
 CALIBRATION_FRAMES = 60    # ~2 seconds of standing still
 STILL_TOLERANCE = 0.1      # while calibrating, moving more than this many torso lengths restarts the count
+DROPOUT_FRAMES = 10        # if tracking drops for up to this many frames (~0.3s, e.g. blurry mid-jump), keep the last state
+DETECT_CONFIDENCE = 0.3    # how sure MediaPipe must be it sees a person (its default 0.5 drops blurry frames)
 CAMERA_UPSIDE_DOWN = False  # i had a stupid broken camera so i had to use this
 CAMERA_SIZE = (1920, 1080) # resolution to ask the webcam for (1440p was too slow, the window still fills a 1440p screen)
+EXPOSURE = -7              # shutter speed: lower = less motion blur when jumping but darker picture
+                           # (auto picked ~-5 in a dim room, each step down halves blur; None = auto)
+BRIGHTEN = 2.0             # digital brightness boost to make up for the faster shutter (1.0 = off)
 START_FULLSCREEN = True    # open straight into fullscreen for recording (F toggles it)
 DETECT_WIDTH = 960         # MediaPipe gets a shrunk copy this wide: same accuracy, much less lag
 GAME_ADDRESS = ("127.0.0.1", 4242)
@@ -110,11 +115,17 @@ def run(camera_index=0):
 
     landmarker = vision.PoseLandmarker.create_from_options(vision.PoseLandmarkerOptions(
         base_options=BaseOptions(model_asset_path=str(MODEL_PATH)),
-        running_mode=vision.RunningMode.VIDEO))
+        running_mode=vision.RunningMode.VIDEO,
+        min_pose_detection_confidence=DETECT_CONFIDENCE,
+        min_pose_presence_confidence=DETECT_CONFIDENCE,
+        min_tracking_confidence=DETECT_CONFIDENCE))
     cam = cv2.VideoCapture(camera_index)   # default backend: DirectShow (CAP_DSHOW) capped this webcam at 5fps
     cam.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))   # needed for high res at full fps
     cam.set(cv2.CAP_PROP_FRAME_WIDTH, CAMERA_SIZE[0])
     cam.set(cv2.CAP_PROP_FRAME_HEIGHT, CAMERA_SIZE[1])
+    if EXPOSURE is not None:
+        cam.set(cv2.CAP_PROP_AUTO_EXPOSURE, 0.25)   # 0.25 = manual exposure on most Windows webcams
+        cam.set(cv2.CAP_PROP_EXPOSURE, EXPOSURE)
     print(f"Camera running at {int(cam.get(cv2.CAP_PROP_FRAME_WIDTH))}x"
           f"{int(cam.get(cv2.CAP_PROP_FRAME_HEIGHT))} @ {cam.get(cv2.CAP_PROP_FPS):.0f}fps")
 
@@ -126,6 +137,8 @@ def run(camera_index=0):
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     controls = Controls()
     start = time.monotonic()
+    lost_frames = 0
+    state = {"tracked": False, "lane": 1, "jump": False, "duck": False}
 
     while True:
         ok, frame = cam.read()
@@ -135,6 +148,8 @@ def run(camera_index=0):
         if CAMERA_UPSIDE_DOWN:
             frame = cv2.rotate(frame, cv2.ROTATE_180)
         frame = cv2.flip(frame, 1)   # mirror, so moving left moves you left on screen
+        if BRIGHTEN != 1.0:
+            frame = cv2.convertScaleAbs(frame, alpha=BRIGHTEN)
         h, w = frame.shape[:2]
         s = h / 720   # scale for the overlay so dots and text look the same at any resolution
 
@@ -143,7 +158,9 @@ def run(camera_index=0):
                          data=cv2.cvtColor(small, cv2.COLOR_BGR2RGB))
         result = landmarker.detect_for_video(image, int((time.monotonic() - start) * 1000))
 
-        if result.pose_landmarks:
+        detected = bool(result.pose_landmarks)
+        if detected:
+            lost_frames = 0
             p = result.pose_landmarks[0]
             hip_x = (p[L_HIP].x + p[R_HIP].x) / 2
             hip_y = (p[L_HIP].y + p[R_HIP].y) / 2
@@ -155,7 +172,9 @@ def run(camera_index=0):
             cx, cy, _ = controls.smooth   # smoothed hip center = what picks your lane
             cv2.circle(frame, (int(cx * w), int(cy * h)), int(12 * s), (0, 0, 255), -1)
         else:
-            state = {"tracked": False, "lane": controls.lane, "jump": False, "duck": False}
+            lost_frames += 1
+            if lost_frames > DROPOUT_FRAMES:   # short dropouts keep the last state, long ones mean you left
+                state = {"tracked": False, "lane": controls.lane, "jump": False, "duck": False}
 
         sock.sendto(json.dumps(state).encode(), GAME_ADDRESS)
 
