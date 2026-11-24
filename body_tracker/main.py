@@ -12,6 +12,7 @@ Run:    python tracker.py            (optional: python tracker.py 1  to use came
 Self-check: python tracker.py --test
 Keys in the window:  C = recalibrate,  Q = quit
 """
+import csv
 import json
 import socket
 import sys
@@ -21,14 +22,22 @@ from pathlib import Path
 from statistics import median
 
 # tuning variables (tweak these depending on size of your room and how far away your camera is)
-JUMP_THRESHOLD = 0.25      # hips must rise this many "torso lengths" to count as a jump
-DUCK_THRESHOLD = 0.35      # shoulders must drop this many torso lengths to count as a duck
+JUMP_THRESHOLD = 0.06      # minimum hip rise (fraction of frame height) to count as a jump
+                           # (from the log: standing wobble reached 0.035, real jumps 0.16-0.44)
+                           # (hips only: when the camera is close your shoulders leave the frame mid-jump)
+NOISE_MARGIN = 2.0         # a jump must also beat your standing-still wobble (measured while calibrating) by this much
+DROPOUT_FRAMES = 10        # if tracking drops for up to this many frames (~0.3s, e.g. blurry mid-jump), keep the last state
+LANDING_GRACE = 12         # frames after a jump where duck is ignored (your knees bend when you land)
+STAND_UP_GRACE = 12        # frames after a duck where jump is ignored (standing up fools the hip tracking)
+JUMP_HOLD = 3              # keep jump on this many extra frames so a one-frame glitch can't split one jump into two
+DETECT_CONFIDENCE = 0.3    # how sure MediaPipe must be it sees a person (its default 0.5 drops blurry frames)
+LOG_FILE = "tracker_log.csv"   # every frame gets logged here for debugging (None = off)
+DUCK_THRESHOLD = 0.5       # shoulders must drop this many torso lengths to count as a duck
+                           # (from the log: the dip before a jump reached 0.40, real ducks 0.77-1.03)
 LANE_MARGIN = 0.04         # how far past a lane line you must move before switching (stops flicker)
 SMOOTHING = 0.5            # 0 = frozen, 1 = raw/jittery
 CALIBRATION_FRAMES = 60    # ~2 seconds of standing still
 STILL_TOLERANCE = 0.1      # while calibrating, moving more than this many torso lengths restarts the count
-DROPOUT_FRAMES = 10        # if tracking drops for up to this many frames (~0.3s, e.g. blurry mid-jump), keep the last state
-DETECT_CONFIDENCE = 0.3    # how sure MediaPipe must be it sees a person (its default 0.5 drops blurry frames)
 CAMERA_UPSIDE_DOWN = False  # i had a stupid broken camera so i had to use this
 CAMERA_SIZE = (1920, 1080) # resolution to ask the webcam for (1440p was too slow, the window still fills a 1440p screen)
 EXPOSURE = -7              # shutter speed: lower = less motion blur when jumping but darker picture
@@ -58,6 +67,11 @@ class Controls:
         self.base_hip_y = None
         self.base_shoulder_y = None
         self.torso = None
+        self.jump_amount = 0.0      # live values, shown on screen for tuning
+        self.duck_amount = 0.0
+        self.jump_needed = JUMP_THRESHOLD
+        self.frames_since_jump = LANDING_GRACE + 1
+        self.frames_since_duck = STAND_UP_GRACE + 1
 
     def recalibrate(self):
         self.samples = []
@@ -86,13 +100,23 @@ class Controls:
                 self.base_hip_y = median(s[0] for s in self.samples)
                 self.base_shoulder_y = median(s[1] for s in self.samples)
                 self.torso = self.base_hip_y - self.base_shoulder_y
+                # How much your hips wobble in the tracking while you stand still: jumps must clearly beat it
+                wobble = max(abs(s[0] - self.base_hip_y) for s in self.samples)
+                self.jump_needed = max(JUMP_THRESHOLD, NOISE_MARGIN * wobble)
 
         self.lane = self._pick_lane(hip_x)
 
         jump = duck = False
         if self.calibrated():
-            jump = (self.base_hip_y - hip_y) / self.torso > JUMP_THRESHOLD
-            duck = (shoulder_y - self.base_shoulder_y) / self.torso > DUCK_THRESHOLD
+            self.jump_amount = self.base_hip_y - hip_y
+            self.duck_amount = (shoulder_y - self.base_shoulder_y) / self.torso
+            # Standing up from a duck fools the hip tracking, so ignore jump right after a duck
+            rising = self.jump_amount > self.jump_needed and self.frames_since_duck > STAND_UP_GRACE
+            self.frames_since_jump = 0 if rising else self.frames_since_jump + 1
+            jump = self.frames_since_jump <= JUMP_HOLD
+            # Landing bends your knees, which looks like a duck, so ignore duck right after a jump
+            duck = self.duck_amount > DUCK_THRESHOLD and self.frames_since_jump > LANDING_GRACE
+            self.frames_since_duck = 0 if duck else self.frames_since_duck + 1
         return {"tracked": True, "lane": self.lane, "jump": jump, "duck": duck}
 
     def _pick_lane(self, x):
@@ -139,6 +163,11 @@ def run(camera_index=0):
     start = time.monotonic()
     lost_frames = 0
     state = {"tracked": False, "lane": 1, "jump": False, "duck": False}
+    log = None
+    if LOG_FILE:
+        log = csv.writer(open(Path(__file__).with_name(LOG_FILE), "w", newline="", buffering=1))  # line-buffered so a crash keeps the log
+        log.writerow(["t", "detected", "tracked", "hip_x", "hip_y", "shoulder_y",
+                      "jump_amount", "jump_needed", "duck_amount", "lane", "jump", "duck"])
 
     while True:
         ok, frame = cam.read()
@@ -177,6 +206,12 @@ def run(camera_index=0):
                 state = {"tracked": False, "lane": controls.lane, "jump": False, "duck": False}
 
         sock.sendto(json.dumps(state).encode(), GAME_ADDRESS)
+        if log:
+            sm = controls.smooth or (0, 0, 0)
+            log.writerow([f"{time.monotonic() - start:.3f}", int(detected), int(state["tracked"]),
+                          f"{sm[0]:.4f}", f"{sm[1]:.4f}", f"{sm[2]:.4f}",
+                          f"{controls.jump_amount:.4f}", f"{controls.jump_needed:.4f}",
+                          f"{controls.duck_amount:.3f}", state["lane"], int(state["jump"]), int(state["duck"])])
 
         # Debug overlay
         for line in LANE_LINES:
@@ -191,6 +226,11 @@ def run(camera_index=0):
                       + ("  DUCK" if state["duck"] else ""))
         cv2.putText(frame, status, (int(20 * s), int(50 * s)), cv2.FONT_HERSHEY_SIMPLEX,
                     1.2 * s, (0, 255, 0), int(3 * s))
+        if controls.calibrated():   # live numbers for tuning the thresholds
+            tuning = (f"jump {controls.jump_amount:.3f} / {controls.jump_needed:.3f}    "
+                      f"duck {controls.duck_amount:.2f} / {DUCK_THRESHOLD}")
+            cv2.putText(frame, tuning, (int(20 * s), int(90 * s)), cv2.FONT_HERSHEY_SIMPLEX,
+                        0.8 * s, (255, 255, 255), int(2 * s))
         cv2.imshow(window, frame)
 
         key = cv2.waitKey(1) & 0xFF
@@ -220,13 +260,26 @@ def self_test():
         out = c.update(0.5, 0.45, 0.15)
     assert out["jump"] and not out["duck"]
 
-    for _ in range(10):                              # duck: shoulders drop
-        out = c.update(0.5, 0.65, 0.45)
+    for _ in range(LANDING_GRACE):                   # landing: knees bend, but no duck right after a jump
+        out = c.update(0.5, 0.65, 0.5)
+        assert not out["duck"]
+    for _ in range(5):                               # still crouched after the grace period: real duck
+        out = c.update(0.5, 0.65, 0.5)
     assert out["duck"] and not out["jump"]
 
+    for _ in range(10):                              # standing up fools the hips into looking high: not a jump
+        out = c.update(0.5, 0.52, 0.3)
+        assert not out["jump"]
     for _ in range(10):                              # back to standing
         out = c.update(0.5, 0.6, 0.3)
     assert not out["jump"] and not out["duck"]
+
+    jumps = 0                                        # one glitchy frame mid-jump must not make two jumps
+    for hip in [0.45] * 5 + [0.6] + [0.45] * 5 + [0.6] * 15:
+        was = out["jump"]
+        out = c.update(0.5, hip, 0.15 if hip < 0.6 else 0.3)
+        jumps += out["jump"] and not was
+    assert jumps == 1
 
     for _ in range(10):                              # just past the line: no flicker
         out = c.update(0.35, 0.6, 0.3)
@@ -237,6 +290,17 @@ def self_test():
     for _ in range(10):                              # straight to the right
         out = c.update(0.85, 0.6, 0.3)
     assert out["lane"] == 2
+    # Wobbly tracking while standing: calibration learns the wobble, so it never counts as a jump
+    c = Controls()
+    for i in range(CALIBRATION_FRAMES + 20):
+        out = c.update(0.5, 0.6 + (0.1 if i % 2 else -0.1), -0.1)
+    assert c.calibrated() and c.jump_needed > JUMP_THRESHOLD
+    for i in range(30):
+        out = c.update(0.5, 0.6 + (0.1 if i % 2 else -0.1), -0.1)
+        assert not out["jump"]
+    for _ in range(10):                              # a real jump still counts
+        out = c.update(0.5, 0.45, -0.25)
+    assert out["jump"]
     print("self-test passed")
 
 
