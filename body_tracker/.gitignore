@@ -1,4 +1,5 @@
 __pycache__/
 pose_landmarker_lite.task
 pose_landmarker_full.task
+pose_landmarker_heavy.task
 tracker_log.csv
