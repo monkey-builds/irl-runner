@@ -1,0 +1,36 @@
+extends Node3D
+
+const TRACK_CHUNK := preload("res://track_chunk.tscn")
+const TRAIN := preload("res://train.tscn")
+const CHUNK_LENGTH := 8.0 # railroad texture is 4 long and this is scaled 2x
+const CHUNK_COUNT := 12 # 96m of track total (8x12 man come on)
+
+const LANE_WIDTH := 2.5
+const SPAWN_Z := -80.0
+
+var speed := 8.0
+
+@onready var track: Node3D = $Track
+@onready var obstacles: Node3D = $Obstacles
+
+func _ready() -> void:
+	for i in CHUNK_COUNT:
+		var chunk := TRACK_CHUNK.instantiate()
+		chunk.position.z = 8.0 - i * CHUNK_LENGTH
+		track.add_child(chunk)
+
+
+func _process(delta: float) -> void:
+	for chunk in track.get_children():
+		chunk.position.z += speed * delta
+		if chunk.position.z > 8.0: # means the track has gone out of sight behind camera
+			chunk.position.z -= CHUNK_COUNT * CHUNK_LENGTH
+	for obstacle in obstacles.get_children():
+		obstacle.position.z += speed * delta
+		if obstacle.position.z > 30.0:
+			obstacle.queue_free()
+
+func _on_spawn_timer_timeout() -> void:
+	var train := TRAIN.instantiate()
+	train.position = Vector3((randi_range(0, 2) - 1) * LANE_WIDTH, 0, SPAWN_Z)
+	obstacles.add_child(train)

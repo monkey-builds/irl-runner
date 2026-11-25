@@ -1,0 +1,14 @@
+[gd_scene format=3 uid="uid://dj8ebgayfn8y"]
+
+[ext_resource type="PackedScene" uid="uid://doh83w48tm8fa" path="res://models/trains/railroad-straight.glb" id="1_jpf1b"]
+
+[node name="TrackChunk" type="Node3D" unique_id=1777333189]
+
+[node name="left-railroad-straight" parent="." unique_id=1992245374 instance=ExtResource("1_jpf1b")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, -2.5, 2, 0)
+
+[node name="right-railroad-straight" parent="." unique_id=1760891163 instance=ExtResource("1_jpf1b")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 2.5, 2, 0)
+
+[node name="mid-railroad-straight" parent="." unique_id=1359183560 instance=ExtResource("1_jpf1b")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 2, 0)
