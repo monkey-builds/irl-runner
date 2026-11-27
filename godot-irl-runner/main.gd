@@ -46,8 +46,9 @@ func _process(delta: float) -> void:
 	
 	for chunk in track.get_children():
 		chunk.position.z += speed * delta
-		if chunk.position.z > 8.0: # means the track has gone out of sight behind camera
+		if chunk.position.z > 8.0:
 			chunk.position.z -= CHUNK_COUNT * CHUNK_LENGTH
+			chunk.shuffle()
 	for obstacle in obstacles.get_children():
 		obstacle.position.z += speed * delta
 		if obstacle.position.z > 30.0:
@@ -70,6 +71,7 @@ func crash() -> void:
 		return # already crashed
 	set_process(false) # freezes everything
 	$Player.set_process(false)
+	$Player/Character/AnimationPlayer.pause()
 	$SpawnTimer.stop()
 	best = maxi(best, int(distance))
 	game_over_label.text = "CRASHED\n%d m  (best %d m)\n\njump to go again" % [distance, best]

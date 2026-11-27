@@ -34,6 +34,12 @@ albedo_color = Color(0.22745098, 0.22745098, 0.24705882, 1)
 material = SubResource("StandardMaterial3D_svjw1")
 size = Vector3(2, 0.4, 0.4)
 
+[sub_resource type="BoxShape3D" id="BoxShape3D_bar"]
+size = Vector3(2.2, 1.2, 0.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_beam"]
+size = Vector3(2.2, 0.4, 0.4)
+
 [node name="OverheadBar" type="Area3D" unique_id=1978848543]
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1166137336]
@@ -45,9 +51,17 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.1, 2.25, 0)
 mesh = SubResource("BoxMesh_ls47j")
 
 [node name="MeshInstance3D3" type="MeshInstance3D" parent="." unique_id=697571688]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.85, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, 0)
 mesh = SubResource("BoxMesh_hi24t")
 
 [node name="MeshInstance3D4" type="MeshInstance3D" parent="." unique_id=1639838200]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.3, 0)
 mesh = SubResource("BoxMesh_kn13p")
+
+[node name="BarCollision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, 0)
+shape = SubResource("BoxShape3D_bar")
+
+[node name="BeamCollision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.3, 0)
+shape = SubResource("BoxShape3D_beam")

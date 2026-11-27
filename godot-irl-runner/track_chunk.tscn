@@ -1,8 +1,10 @@
 [gd_scene format=3 uid="uid://dj8ebgayfn8y"]
 
 [ext_resource type="PackedScene" uid="uid://doh83w48tm8fa" path="res://models/trains/railroad-straight.glb" id="1_jpf1b"]
+[ext_resource type="Script" uid="uid://215uvldig6y8" path="res://track_chunk.gd" id="1_ykoex"]
 
 [node name="TrackChunk" type="Node3D" unique_id=1777333189]
+script = ExtResource("1_ykoex")
 
 [node name="left-railroad-straight" parent="." unique_id=1992245374 instance=ExtResource("1_jpf1b")]
 transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, -2.5, 2, 0)
