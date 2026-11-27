@@ -1,3 +1,4 @@
+class_name TrackChunk
 extends Node3D
 
 const BUILDINGS := [
@@ -9,7 +10,7 @@ const BUILDINGS := [
 	preload("res://models/buildings/building-g.glb"),
 	preload("res://models/buildings/building-h.glb"),
 ]
-const LENGTH := 8.0  # same as CHUNK_LENGTH in main.gd
+const LENGTH := 8.0  # railroad-straight is 4 long, scaled x2
 const BUILDING_SCALE := 8.0  # kit buildings are ~1 unit wide, this makes them ~8 m: one per chunk
 const SIDE_X := 8.5  # tracks end at 3.5, 1 m gap, then half a building
 
