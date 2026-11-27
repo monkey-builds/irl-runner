@@ -5,9 +5,9 @@
 [ext_resource type="PackedScene" uid="uid://bhqqxgmb642x2" path="res://models/trains/train-electric-subway-c.glb" id="3_3bh8j"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_3ccrb"]
-size = Vector3(2.2, 3.2, 20.8)
+size = Vector3(2.2, 3.1, 20.8)
 
-[node name="Train" type="Area3D" unique_id=662126299]
+[node name="Train" type="Area3D" unique_id=662126299 groups=["train"]]
 
 [node name="train-electric-subway-a2" parent="." unique_id=1757576828 instance=ExtResource("1_kfycv")]
 transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0.2, 0)
@@ -21,6 +21,6 @@ transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0.2, -10.4)
 [node name="train-electric-subway-c2" parent="." unique_id=1526707681 instance=ExtResource("3_3bh8j")]
 transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0.2, -15.6)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1355662329 groups=["train"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, -7.8)
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1355662329]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.75, -7.8)
 shape = SubResource("BoxShape3D_3ccrb")

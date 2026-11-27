@@ -12,6 +12,7 @@ const TRAIN_ROOF := 3.35  # subway car is 1.57 tall, scaled x2, sitting on 0.2 r
 const TRAIN_FRONT := 2.6  # front of the first car
 const TRAIN_BACK := -18.2  # back of the last car
 const TRAIN_HALF_WIDTH := 1.1
+const HITBOX_HALF_DEPTH := 0.4  # Hitbox box is 0.8 deep
 
 var _y_velocity := 0.0
 var _on_ground := true
@@ -21,7 +22,7 @@ func _ready() -> void:
 	$Hitbox.area_entered.connect(_on_hit)
 
 func _on_hit(_area: Area3D) -> void:
-	get_tree().reload_current_scene() # just restarts (temporary)
+	get_parent().crash()
 
 func _process(delta: float) -> void:
 	var target_x := (Tracker.lane - 1) * LANE_WIDTH
@@ -48,8 +49,8 @@ func _in_my_lane(train: Node3D) -> bool:
 func _ground_height() -> float:
 	for train in get_tree().get_nodes_in_group("train"):
 		var under_me: bool = _in_my_lane(train) \
-			and train.position.z + TRAIN_BACK < position.z \
-			and position.z < train.position.z + TRAIN_FRONT
+			and train.position.z + TRAIN_BACK < position.z + HITBOX_HALF_DEPTH \
+			and position.z - HITBOX_HALF_DEPTH < train.position.z + TRAIN_FRONT
 		# only roofs you're (nearly) above count, otherwise running into the front would teleport you on top
 		if under_me and position.y >= TRAIN_ROOF - LEDGE_ASSIST:
 			return TRAIN_ROOF
