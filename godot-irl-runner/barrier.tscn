@@ -1,0 +1,15 @@
+[gd_scene format=3 uid="uid://c37q3vhl11uir"]
+
+[ext_resource type="PackedScene" uid="uid://6lmhootwvgge" path="res://models/trains/construction-barrier.glb" id="1_lfb78"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_vdbah"]
+size = Vector3(2.2, 1.2, 0.8)
+
+[node name="Barrier" type="Area3D" unique_id=132050176]
+
+[node name="barrier" parent="." unique_id=637936856 instance=ExtResource("1_lfb78")]
+transform = Transform3D(-4.371139e-07, 0, 10, 0, 10, 0, -10, 0, -4.371139e-07, 0, 0.6, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=264384259]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+shape = SubResource("BoxShape3D_vdbah")

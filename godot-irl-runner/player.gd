@@ -16,8 +16,6 @@ const TRAIN_HALF_WIDTH := 1.1
 var _y_velocity := 0.0
 var _on_ground := true
 
-@onready var obstacles: Node3D = $"../Obstacles"
-
 func _ready() -> void:
 	Tracker.jumped.connect(_on_jumped)
 	$Hitbox.area_entered.connect(_on_hit)
@@ -48,7 +46,7 @@ func _in_my_lane(train: Node3D) -> bool:
 	return absf(train.position.x - position.x) < TRAIN_HALF_WIDTH
 
 func _ground_height() -> float:
-	for train in obstacles.get_children():
+	for train in get_tree().get_nodes_in_group("train"):
 		var under_me: bool = _in_my_lane(train) \
 			and train.position.z + TRAIN_BACK < position.z \
 			and position.z < train.position.z + TRAIN_FRONT
@@ -59,7 +57,7 @@ func _ground_height() -> float:
 
 func _train_coming() -> bool:
 	var reach: float = get_parent().speed * HOVER_TIME  # how far a train travels while you hover
-	for train in obstacles.get_children():
+	for train in get_tree().get_nodes_in_group("train"):
 		var front: float = train.position.z + TRAIN_FRONT
 		if _in_my_lane(train) and front < position.z and position.z - front < reach:
 			return true

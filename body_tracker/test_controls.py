@@ -28,13 +28,20 @@ def test_jump_landing_and_duck():
     out = feed(c, 10, 0.5, 0.45, 0.15)                      # jump: hips rise
     assert out["jump"] and not out["duck"]
     for _ in range(LANDING_GRACE):                          # landing: knees bend, but no duck right after a jump
-        assert not c.update(0.5, 0.65, 0.5)["duck"]
-    out = feed(c, 5, 0.5, 0.65, 0.5)                        # still crouched after the grace period: real duck
+        assert not c.update(0.5, 0.7, 0.6)["duck"]
+    out = feed(c, 5, 0.5, 0.7, 0.6)                         # still crouched after the grace period: real duck
     assert out["duck"] and not out["jump"]
-    for _ in range(10):                                     # standing up fools the hips into looking high: not a jump
-        assert not c.update(0.5, 0.52, 0.3)["jump"]
+    for _ in range(10):                                     # standing up overshoots a little (0.03 in the log): not a jump
+        assert not c.update(0.5, 0.57, 0.3)["jump"]
     out = feed(c, 10, 0.5, 0.6, 0.3)                        # back to standing
     assert not out["jump"] and not out["duck"]
+
+
+def test_knee_bend_before_a_jump():
+    c = calibrated_controls()
+    for _ in range(4):                                      # quick knee bend (0.6 torso lengths in the log): not a duck
+        assert not c.update(0.5, 0.65, 0.48)["duck"]
+    assert feed(c, 3, 0.5, 0.45, 0.15)["jump"]              # and the jump straight after still counts
 
 
 def test_glitch_mid_jump_is_still_one_jump():

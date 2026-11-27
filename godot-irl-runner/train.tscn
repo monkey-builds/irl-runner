@@ -21,6 +21,6 @@ transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0.2, -10.4)
 [node name="train-electric-subway-c2" parent="." unique_id=1526707681 instance=ExtResource("3_3bh8j")]
 transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0.2, -15.6)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1355662329]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1355662329 groups=["train"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, -7.8)
 shape = SubResource("BoxShape3D_3ccrb")

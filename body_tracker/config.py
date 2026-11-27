@@ -8,9 +8,8 @@ JUMP_HOLD = 3              # keep jump on this many extra frames so a one-frame 
 LANDING_GRACE = 12         # frames after a jump where duck is ignored (your knees bend when you land)
 
 # Duck
-DUCK_THRESHOLD = 0.5       # shoulders must drop this many torso lengths to count as a duck
-                           # (from the log: the dip before a jump reached 0.40, real ducks 0.77-1.03)
-STAND_UP_GRACE = 12        # frames after a duck where jump is ignored (standing up fools the hip tracking)
+DUCK_THRESHOLD = 0.8       # shoulders must drop this many torso lengths to count as a duck
+                           # (from the log: the knee bend before a jump reached 0.62, real ducks 1.1-1.5)
 
 # Lanes
 LANE_LINES = (1 / 3, 2 / 3)  # where the lanes split, as a fraction of frame width
@@ -23,7 +22,7 @@ STILL_TOLERANCE = 0.1      # while calibrating, moving more than this many torso
 DROPOUT_FRAMES = 10        # if tracking drops for up to this many frames (~0.3s, e.g. blurry mid-jump), keep the last state
 DETECT_CONFIDENCE = 0.3    # how sure MediaPipe must be it sees a person (its default 0.5 drops blurry frames)
 DETECT_WIDTH = 960         # MediaPipe gets a shrunk copy this wide: same accuracy, much less lag
-MODEL = "heavy"            # "lite" = fastest/jittery, "full" = balanced, "heavy" = steadiest/slowest
+MODEL = "full"            # "lite" = fastest/jittery, "full" = balanced, "heavy" = steadiest/slowest
 
 # Camera
 CAMERA_SIZE = (1920, 1080)  # resolution to ask the webcam for (1440p was too slow)

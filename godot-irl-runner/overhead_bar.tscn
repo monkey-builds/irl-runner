@@ -1,0 +1,53 @@
+[gd_scene format=3 uid="uid://cfjxykab3u8th"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_20v68"]
+albedo_color = Color(0.22745098, 0.22745098, 0.24705882, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ls47j"]
+material = SubResource("StandardMaterial3D_20v68")
+size = Vector3(0.3, 4.5, 0.3)
+
+[sub_resource type="Gradient" id="Gradient_ct4yc"]
+interpolation_mode = 1
+offsets = PackedFloat32Array(0, 0.5072464)
+colors = PackedColorArray(0.9192808, 4.47616e-06, 1.1551381e-06, 1, 1, 1, 1, 1)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_7rglk"]
+gradient = SubResource("Gradient_ct4yc")
+fill_to = Vector2(0.48514852, 0.509901)
+repeat = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_7y60c"]
+albedo_texture = SubResource("GradientTexture2D_7rglk")
+uv1_scale = Vector3(1.5, 1.5, 1.5)
+uv1_triplanar = true
+uv1_world_triplanar = true
+
+[sub_resource type="BoxMesh" id="BoxMesh_hi24t"]
+material = SubResource("StandardMaterial3D_7y60c")
+size = Vector3(2, 1.2, 0.2)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_svjw1"]
+albedo_color = Color(0.22745098, 0.22745098, 0.24705882, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_kn13p"]
+material = SubResource("StandardMaterial3D_svjw1")
+size = Vector3(2, 0.4, 0.4)
+
+[node name="OverheadBar" type="Area3D" unique_id=1978848543]
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1166137336]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.1, 2.25, 0)
+mesh = SubResource("BoxMesh_ls47j")
+
+[node name="MeshInstance3D2" type="MeshInstance3D" parent="." unique_id=725292973]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.1, 2.25, 0)
+mesh = SubResource("BoxMesh_ls47j")
+
+[node name="MeshInstance3D3" type="MeshInstance3D" parent="." unique_id=697571688]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.85, 0)
+mesh = SubResource("BoxMesh_hi24t")
+
+[node name="MeshInstance3D4" type="MeshInstance3D" parent="." unique_id=1639838200]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.3, 0)
+mesh = SubResource("BoxMesh_kn13p")

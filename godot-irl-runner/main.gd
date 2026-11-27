@@ -10,8 +10,12 @@ const SPAWN_Z := -80.0
 
 var speed := 8.0
 
+const BARRIER := preload("res://barrier.tscn")
+const OVERHEAD_BAR := preload("res://overhead_bar.tscn")
+
 @onready var track: Node3D = $Track
 @onready var obstacles: Node3D = $Obstacles
+
 
 func _ready() -> void:
 	for i in CHUNK_COUNT:
@@ -31,6 +35,13 @@ func _process(delta: float) -> void:
 			obstacle.queue_free()
 
 func _on_spawn_timer_timeout() -> void:
-	var train := TRAIN.instantiate()
-	train.position = Vector3((randi_range(0, 2) - 1) * LANE_WIDTH, 0, SPAWN_Z)
-	obstacles.add_child(train)
+	var free_lane := randi_range(0, 2)  # never gets a train, so there's always a way through
+	for lane in 3:
+		var options: Array = [null, BARRIER, OVERHEAD_BAR]
+		if lane != free_lane:
+			options += [null, TRAIN]
+		var scene: PackedScene = options.pick_random()
+		if scene:
+			var obstacle: Node3D = scene.instantiate()
+			obstacle.position = Vector3((lane - 1) * LANE_WIDTH, 0, SPAWN_Z)
+			obstacles.add_child(obstacle)

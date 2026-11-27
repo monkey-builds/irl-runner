@@ -2,7 +2,7 @@
 from statistics import median
 
 from config import (CALIBRATION_FRAMES, DUCK_THRESHOLD, JUMP_HOLD, JUMP_THRESHOLD, LANDING_GRACE,
-                    LANE_LINES, LANE_MARGIN, NOISE_MARGIN, SMOOTHING, STAND_UP_GRACE, STILL_TOLERANCE)
+                    LANE_LINES, LANE_MARGIN, NOISE_MARGIN, SMOOTHING, STILL_TOLERANCE)
 
 
 class Controls:
@@ -19,7 +19,6 @@ class Controls:
         self.duck_amount = 0.0
         self.jump_needed = JUMP_THRESHOLD
         self.frames_since_jump = LANDING_GRACE + 1
-        self.frames_since_duck = STAND_UP_GRACE + 1
 
     def recalibrate(self):
         self.samples = []
@@ -46,13 +45,13 @@ class Controls:
         if self.calibrated():
             self.jump_amount = self.base_hip_y - hip_y
             self.duck_amount = (shoulder_y - self.base_shoulder_y) / self.torso
-            # Standing up from a duck fools the hip tracking, so ignores jump right after a duck
-            rising = self.jump_amount > self.jump_needed and self.frames_since_duck > STAND_UP_GRACE
+            # no "ignore jumps after a duck" rule anymore, it ended up blocking real jumps after the knee bend, and the log
+            # shows standing up from a duck only lifts the hips 0.03 above standing, well under the threshold
+            rising = self.jump_amount > self.jump_needed
             self.frames_since_jump = 0 if rising else self.frames_since_jump + 1
             jump = self.frames_since_jump <= JUMP_HOLD
             # Landing bends your knees (unless you are a fat idiot like me who doesnt know how to land), which looks like a duck, so ignore duck right after a jump
             duck = self.duck_amount > DUCK_THRESHOLD and self.frames_since_jump > LANDING_GRACE
-            self.frames_since_duck = 0 if duck else self.frames_since_duck + 1
         return {"tracked": True, "lane": self.lane, "jump": jump, "duck": duck}
 
     def _calibrate(self, hip_y, shoulder_y):
