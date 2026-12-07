@@ -7,9 +7,13 @@
 [ext_resource type="AnimationLibrary" uid="uid://yme2h8vnnabh" path="res://models/player/Animations/idle.fbx" id="4_272bh"]
 [ext_resource type="AnimationLibrary" uid="uid://c7goun51v8hv" path="res://models/player/Animations/jump.fbx" id="5_5vw27"]
 [ext_resource type="AnimationLibrary" uid="uid://0ai6sv0r85t8" path="res://models/player/Animations/run.fbx" id="6_kek77"]
-[ext_resource type="Script" path="res://world/track.gd" id="7_track"]
-[ext_resource type="Script" path="res://obstacles/obstacles.gd" id="8_obstacles"]
-[ext_resource type="Script" path="res://ui/hud.gd" id="9_hud"]
+[ext_resource type="Script" uid="uid://dmiq7e6blyh1g" path="res://world/track.gd" id="7_track"]
+[ext_resource type="Script" uid="uid://d1gsp1k3faj8i" path="res://obstacles/obstacles.gd" id="8_obstacles"]
+[ext_resource type="Script" uid="uid://idh1eycmec4e" path="res://ui/hud.gd" id="9_hud"]
+[ext_resource type="AudioStream" uid="uid://m2jdcb0qm6a4" path="res://sounds/happy_adventure.ogg" id="11_g6fv7"]
+[ext_resource type="AudioStream" uid="uid://cvo3fahoindie" path="res://sounds/ow.wav" id="12_frwyw"]
+[ext_resource type="AudioStream" uid="uid://5hv3t740mhpv" path="res://sounds/jump.wav" id="13_yyxey"]
+[ext_resource type="AudioStream" uid="uid://dcv8if43yld1c" path="res://sounds/pickupCoin.wav" id="14_tv0fx"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_7dm0k"]
 sky_horizon_color = Color(0.66224277, 0.6717428, 0.6867428, 1)
@@ -94,6 +98,25 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 16
 theme_override_font_sizes/font_size = 96
 horizontal_alignment = 1
 vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="Music" type="AudioStreamPlayer" parent="." unique_id=401312403]
+stream = ExtResource("11_g6fv7")
+volume_db = -8.0
+autoplay = true
+
+[node name="CrashSound" type="AudioStreamPlayer" parent="." unique_id=109657651]
+stream = ExtResource("12_frwyw")
+volume_db = -10.0
+
+[node name="JumpSound" type="AudioStreamPlayer" parent="Player" unique_id=73843970]
+stream = ExtResource("13_yyxey")
+volume_db = -16.0
+
+[node name="CoinSound" type="AudioStreamPlayer" parent="Player" unique_id=49650901]
+stream = ExtResource("14_tv0fx")
+volume_db = -18.0

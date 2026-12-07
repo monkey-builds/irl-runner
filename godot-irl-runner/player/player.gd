@@ -3,6 +3,7 @@ extends Node3D
 ## Changes lanes, jumps (onto train roofs too) and ducks, driven by the body tracker or the keyboard.
 
 signal crashed
+signal coin_collected
 
 const LANE_SPEED := 12.0
 const JUMP_SPEED := 18.0  # peaks at about 4 m, high enough to land on a train roof
@@ -19,6 +20,8 @@ var _y_velocity := 0.0
 var _on_ground := true
 
 @onready var anim: AnimationPlayer = $Character/AnimationPlayer
+@onready var jump_sound: AudioStreamPlayer = $JumpSound
+@onready var coin_sound: AudioStreamPlayer = $CoinSound
 
 
 func _ready() -> void:
@@ -74,13 +77,20 @@ func _train_coming() -> bool:
 	return false
 
 
-func _on_hit(_area: Area3D) -> void:
-	crashed.emit()
+func _on_hit(area: Area3D) -> void:
+	if area is Coin:
+		area.queue_free()
+		coin_sound.pitch_scale = randf_range(0.95, 1.15)  # has a slight variation so a row of coins doesn't sound robotic
+		coin_sound.play()
+		coin_collected.emit()
+	else:
+		crashed.emit()
 
 
 func _on_jumped() -> void:
 	if _on_ground:
 		_y_velocity = JUMP_SPEED
+		jump_sound.play()
 
 
 # each Kenney animation file holds a T-pose clip ("Root|0.Targeting Pose") and then the real one ("Root|Run")

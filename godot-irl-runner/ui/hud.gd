@@ -10,10 +10,10 @@ func _ready() -> void:
 	game_over.hide()
 
 
-func show_score(distance: float) -> void:
-	score.text = "%d m" % distance
+func show_score(distance: float, coins: int) -> void:
+	score.text = "%d m   %d coins" % [distance, coins]
 
 
-func show_game_over(distance: float, best: int) -> void:
-	game_over.text = "CRASHED\n%d m  (best %d m)\n\njump to go again" % [distance, best]
+func show_game_over(distance: float, coins: int, best: int) -> void:
+	game_over.text = "CRASHED\n%d m   %d coins\nbest %d m\n\njump to go again" % [distance, coins, best]
 	game_over.show()
