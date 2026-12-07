@@ -1,0 +1,29 @@
+[gd_scene format=3 uid="uid://vng5lbrydcvx"]
+
+[ext_resource type="Script" uid="uid://eborlx2adxqv" path="res://obstacles/coin.gd" id="1_lvydg"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_2oebf"]
+albedo_color = Color(1, 0.8, 0.2, 1)
+metallic = 1.0
+roughness = 0.3
+emission_enabled = true
+emission = Color(0.8648202, 0.91707563, 0, 1)
+emission_energy_multiplier = 0.3
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_lvydg"]
+material = SubResource("StandardMaterial3D_2oebf")
+top_radius = 0.4
+bottom_radius = 0.4
+height = 0.1
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_sldya"]
+
+[node name="Coin" type="Area3D" unique_id=383732835]
+script = ExtResource("1_lvydg")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1818194349]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0)
+mesh = SubResource("CylinderMesh_lvydg")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1344660369]
+shape = SubResource("SphereShape3D_sldya")
